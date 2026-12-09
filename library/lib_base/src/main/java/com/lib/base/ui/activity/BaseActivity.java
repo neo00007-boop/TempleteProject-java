@@ -12,7 +12,6 @@ import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 import androidx.viewbinding.ViewBinding;
 
-import com.lib.base.config.App;
 import com.lib.base.databinding.BaseTitleLayoutBinding;
 import com.lib.base.ui.action.ClickAction;
 import com.lib.base.ui.action.InitAction;
@@ -53,9 +52,6 @@ public abstract class BaseActivity<T extends ViewBinding> extends ViewBindingAct
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        if (getApplication() instanceof App) {
-            ((App) getApplication()).ensureHeavyInit();
-        }
         initBundle(bundle);
         initContentBefore();
         initContentLayout();

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 new_majia_sport release_2.3.2_xingyety_renrentiyu 的 bg_splash 一致 -->
+    <color name="splash_preview_bg">#F7F6F2</color>
+    <!-- ic_bg_10_1 边缘色，垫在整图下面，避免铺满前闪白 -->
+    <color name="splash_poster_bg">#D80B0C</color>
+    <!-- 用 px：密度覆写时 StartingWindow 与 Activity 的 dp 会不一致 -->
+    <dimen name="splash_main_width">600px</dimen>
+    <dimen name="splash_main_height">1050px</dimen>
+    <!-- 60dp、44dp 按 xhdpi（320）换成 px。密度覆写时启动窗和 Activity 的 dp 像素不同，画面会下移 -->
+    <dimen name="splash_main_shift">120px</dimen>
+    <dimen name="splash_logo_width">600px</dimen>
+    <dimen name="splash_logo_height">127px</dimen>
+    <dimen name="splash_logo_bottom">88px</dimen>
+</resources>

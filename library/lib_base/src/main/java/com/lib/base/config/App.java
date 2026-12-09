@@ -69,38 +69,20 @@ public abstract class App extends Application implements /*ViewModelStoreOwner,*
         return mContext;
     }
 
-    /** 网络、路由、数据库是否已经初始化。 */
-    private boolean heavyInitDone;
-
     @Override
     public void onCreate() {
         super.onCreate();
         mContext = this;
-        // 只做异常处理和 Toast，好让启动页尽快盖住系统纯色窗
-        setRxJavaErrorHandler();
-        initToast();
-        if (!postponeHeavyInit()) {
-            ensureHeavyInit();
-        }
+        init();
         logD("startTime", "startTime1=" + System.currentTimeMillis());
     }
 
-    /**
-     * 是否把网络、路由、数据库挪到启动页画出之后。默认否。
-     */
-    protected boolean postponeHeavyInit() {
-        return false;
-    }
-
-    /**
-     * 网络、路由、数据库等重初始化。重复调用只执行一次。
-     */
-    public final void ensureHeavyInit() {
-        if (heavyInitDone) {
-            return;
-        }
-        heavyInitDone = true;
-        long start = System.currentTimeMillis();
+    private void init() {
+        //处理RxJava中未处理异常
+        setRxJavaErrorHandler();
+        // 初始化 Toast 框架
+        initToast();
+        //网络，模块初始化里可能发请求，要放在前面
         initNetwork();
         //各模块初始化：数据库、路由、业务模块，按优先级执行
         ModuleInitializers.init(this);
@@ -121,7 +103,6 @@ public abstract class App extends Application implements /*ViewModelStoreOwner,*
             OverlayTextDrawableUtil.setGreenStyle(true);
             OverlayTextDrawableUtil.debug(this);
         }
-        logD("startTime", "heavyInit=" + (System.currentTimeMillis() - start));
     }
 
     private void initNetwork() {

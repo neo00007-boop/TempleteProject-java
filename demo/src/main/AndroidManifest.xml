@@ -73,7 +73,10 @@
             android:name="UMENG_CHANNEL"
             android:value="${UMENG_CHANNEL_VALUE}" />
 
-        <!-- 冷启启动页：整图在此展示，不叠到首页 -->
+        <!--
+          两套启动页各自独立，主题写在自己的 activity 上。
+          切换时只把 MAIN/LAUNCHER 的 intent-filter 挪到另一个 activity。
+        -->
         <activity
             android:name=".ui.activity.SplashActivity"
             android:exported="true"
@@ -84,6 +87,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <activity
+            android:name=".ui.activity.SplashMajiaActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.BG.Majia"
+            tools:ignore="LockedOrientationActivity">
+            <!--<intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>-->
         </activity>
         <activity
             android:name=".ui.activity.MainTemplateActivity"

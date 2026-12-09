@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:paddingMode="stack">
+    <item android:drawable="@color/splash_preview_bg" />
+
+    <!-- 底图铺满宽高，圆弧左右不留白 -->
+    <item android:gravity="fill">
+        <bitmap
+            android:src="@drawable/majia_launch_6"
+            android:gravity="fill"
+            android:filter="true"
+            android:antialias="true" />
+    </item>
+
+    <!-- 文案/球员：固定 px 框居中，bottom 也是 px，避免密度覆写时下移 -->
+    <item
+        android:width="@dimen/splash_main_width"
+        android:height="@dimen/splash_main_height"
+        android:bottom="@dimen/splash_main_shift"
+        android:gravity="center">
+        <bitmap
+            android:src="@drawable/majia_launch_1"
+            android:gravity="fill"
+            android:filter="true"
+            android:antialias="true" />
+    </item>
+
+    <!-- Logo 贴底，偏移与主图一样用 px -->
+    <item
+        android:width="@dimen/splash_logo_width"
+        android:height="@dimen/splash_logo_height"
+        android:bottom="@dimen/splash_logo_bottom"
+        android:gravity="bottom|center_horizontal">
+        <bitmap
+            android:src="@drawable/majia_launch_2"
+            android:gravity="fill"
+            android:filter="true"
+            android:antialias="true" />
+    </item>
+</layer-list>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:paddingMode="stack">
+    <item android:drawable="@color/splash_poster_bg" />
+
+    <!-- 旧启动整图铺满，启动窗和 Activity 用同一套 fill -->
+    <item android:gravity="fill">
+        <bitmap
+            android:src="@drawable/ic_bg_10_1"
+            android:gravity="fill"
+            android:filter="true"
+            android:antialias="true" />
+    </item>
+</layer-list>

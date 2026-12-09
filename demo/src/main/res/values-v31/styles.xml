@@ -1,18 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      windowBackground 已是整图。API 31+ 仍会盖一层系统 Splash，
-      不设透明 icon 时中间会出现默认 Android 图标。
+      与人人体育同一套：不写 windowSplashScreen*。
+      那些属性会强制纯色 Splash，盖住 ic_bg_10_1。
     -->
     <style name="AppTheme.BG" parent="AppTheme">
         <item name="android:windowIsTranslucent">false</item>
-        <item name="android:windowBackground">@drawable/ic_bg_10_1</item>
+        <item name="android:windowBackground">@drawable/bg_splash</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@style/splashAnimation</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_no_icon</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+
+    <!--
+      不继承 AppTheme.BG 的 windowSplashScreen*。
+      那些属性会强制系统纯色 Splash，盖住 bg_splash_majia。
+    -->
+    <style name="AppTheme.BG.Majia" parent="AppTheme">
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowBackground">@drawable/bg_splash_majia</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowAnimationStyle">@style/splashAnimation</item>
     </style>
 </resources>

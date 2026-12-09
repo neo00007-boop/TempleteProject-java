@@ -39,7 +39,8 @@ android {
     defaultConfig {
         applicationId "com.templete.project"
         minSdkVersion config.android.minSdkVersion
-        targetSdkVersion config.android.targetSdkVersion
+        // 与人人体育一致：target 30 时系统启动窗直接画 windowBackground，而不是 API 31+ 的纯色 Splash
+        targetSdkVersion 30
         versionCode config.android.versionCode
         versionName config.android.versionName
 
