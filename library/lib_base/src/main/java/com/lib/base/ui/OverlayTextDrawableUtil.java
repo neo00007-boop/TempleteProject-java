@@ -20,8 +20,8 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOverlay;
-import android.view.WindowInsets;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -29,9 +29,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
@@ -665,7 +662,7 @@ public class OverlayTextDrawableUtil {
         @Nullable
         private ViewGroup sizeListenParent;
 
-        private final OnLayoutChangeListener parentSizeListener =
+        private final View.OnLayoutChangeListener parentSizeListener =
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                     int w = right - left;
                     int h = bottom - top;
@@ -1027,7 +1024,7 @@ public class OverlayTextDrawableUtil {
         private int[] systemInsets(@NonNull ViewGroup parent) {
             WindowInsets insets = parent.getRootWindowInsets();
             if (insets == null) {
-                int status = Math.max(0, getStatusBarSize(getContext()));
+                int status = Math.max(0, ScreenUtil.getStatusBarSize());
                 return new int[]{0, status, 0, 0};
             }
             return new int[]{

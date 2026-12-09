@@ -19,6 +19,14 @@ public class DemoMainApp extends App {
     @SuppressLint("StaticFieldLeak")
     private static DemoMainApp mainApp;
 
+    /**
+     * 冷启时先出启动图，再做路由和数据库。其它入口仍在页面创建时补上。
+     */
+    @Override
+    protected boolean postponeHeavyInit() {
+        return true;
+    }
+
     @Override
     public void onCreate() {
         mainApp = this;
