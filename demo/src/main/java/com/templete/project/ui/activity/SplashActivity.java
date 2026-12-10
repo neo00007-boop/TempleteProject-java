@@ -9,15 +9,15 @@ package com.templete.project.ui.activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
-import android.app.Activity;
 import android.util.TypedValue;
 import android.view.Choreographer;
 import android.view.View;
 import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
 
-public class SplashActivity extends Activity {
+public class SplashActivity extends AppCompatActivity {
     /** 整图露出后的最短停留，避免一闪而过。 */
     private static final long SPLASH_HOLD_MS = 2000L;
 
