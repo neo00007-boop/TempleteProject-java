@@ -97,12 +97,13 @@ public class OverlayTextDrawableUtil {
     private static final Set<TipsDrawable> sTipDrawables =
             Collections.newSetFromMap(new WeakHashMap<>());
     /**
-     * 悬浮按钮位置（跨 Activity / 横竖屏复用）。
-     * 不用绝对像素：旋转后宽高对调，绝对坐标会落在屏外看起来像「消失」。
-     * 改为记住吸附左右边 + 竖直可拖区域比例。
+     * 悬浮按钮位置（跨 Activity、折叠内外屏、横竖屏复用）。
+     * 记左右边和竖直比例，不用绝对像素，避免宽高对调后甩出屏幕。
      */
     private static boolean sFloatStickRight = true;
+    /** 竖直可拖区域内的位置比例，0 为顶、1 为底。 */
     private static float sFloatYRatio = 0.35f;
+    /** 是否已经记下过一次按钮位置。 */
     private static boolean sFloatPosInitialized = false;
 
     public static void setENABLE(boolean ENABLE) {
@@ -631,37 +632,42 @@ public class OverlayTextDrawableUtil {
     }
 
     /**
-     * 应用内可拖动悬浮按钮：松手弹簧阻尼吸左右边；
-     * 单击切换全局类名标签显隐。
-     * 布局锚点固定 TOP|START，位置用 setX/setY 硬夹紧；
-     * 横竖屏/尺寸变化立刻贴边，拖拽松手走原来的弹簧阻尼。
+     * 应用内可拖动悬浮按钮。松手用阻尼弹簧贴最近的左右边。
+     * 折叠内外屏、横竖切换时按记住的边和竖直比例立刻重贴，不走弹簧。
+     * 底色跟随双色模式：绿底或黑底。
      */
     @SuppressLint("ClickableViewAccessibility")
     private static final class MagnetFloatButton extends TextView {
+        /** 宽高还没量到时，最多再等这么多次。 */
         private static final int MAX_MEASURE_RETRY = 8;
 
+        /** 判定拖动的最小位移。 */
         private final int touchSlop;
+        /** 按下时手指的屏幕坐标。 */
         private float downRawX;
         private float downRawY;
+        /** 按下时按钮在父布局里的坐标。 */
         private float downViewX;
         private float downViewY;
+        /** 本次手势是否已经拖动。 */
         private boolean dragging;
+        /** 弹簧是否还在跑。 */
         private boolean springRunning;
-        private float springTargetX;
+        /** 弹簧当前水平速度。 */
         private float springVelocity;
-        /** 吸边方向：+1 向右，-1 向左。 */
-        private float edgeDir;
-        /**
-         * 0=匀速驶向目标边（远近同速）；
-         * 1=到边后欠阻尼振荡，多次回弹衰减。
-         */
-        private int edgeAnimPhase;
+        /** 弹簧要贴到的左右边。 */
+        private float springTargetX;
+        /** 上次贴边时父布局宽度，用来判断折叠或转屏。 */
         private int snappedParentW;
+        /** 上次贴边时父布局高度。 */
         private int snappedParentH;
+        /** 宽高为 0 时的重试次数。 */
         private int measureRetry;
+        /** 正在听尺寸变化的父布局。 */
         @Nullable
         private ViewGroup sizeListenParent;
 
+        /** 父布局宽高变化时立刻按记住的边重贴。 */
         private final View.OnLayoutChangeListener parentSizeListener =
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                     int w = right - left;
@@ -670,11 +676,11 @@ public class OverlayTextDrawableUtil {
                         return;
                     }
                     if (w != snappedParentW || h != snappedParentH) {
-                        // 旋转等尺寸变化：强制立刻夹紧（可打断弹簧）
                         post(() -> snapToEdgeNow(true));
                     }
                 };
 
+        /** 弹簧步进：F = -k·x - c·v，刚度 0.18、阻尼 0.72。 */
         private final Runnable springTick = new Runnable() {
             @Override
             public void run() {
@@ -686,55 +692,24 @@ public class OverlayTextDrawableUtil {
                     springRunning = false;
                     return;
                 }
-                float x = getX();
-                float nextX;
-                if (edgeAnimPhase == 0) {
-                    // 匀速吸边，远近同速
-                    float step = dp(getContext(), 14);
-                    nextX = x + edgeDir * step;
-                    if ((edgeDir > 0f && nextX >= springTargetX)
-                            || (edgeDir < 0f && nextX <= springTargetX)) {
-                        nextX = springTargetX;
-                        // 带着匀速冲量进入振荡，连弹数下再衰减
-                        springVelocity = edgeDir * step * 1.25f;
-                        edgeAnimPhase = 1;
-                    }
-                } else {
-                    // 欠阻尼：绕目标边多次过冲再衰减（约四五下，不是只弹一下）
-                    float stiffness = 0.10f;
-                    float damping = 0.88f;
-                    float delta = springTargetX - x;
-                    springVelocity = (springVelocity + delta * stiffness) * damping;
-                    nextX = x + springVelocity;
-                    int bw = Math.max(buttonWidth(), 1);
-                    float overshoot = Math.min(bw * 0.75f, dp(getContext(), 48));
-                    float min = startMargin(parent) - overshoot;
-                    float max = parent.getWidth() - bw - endMargin(parent) + overshoot;
-                    if (max < min) {
-                        max = min;
-                    }
-                    if (nextX > max) {
-                        nextX = max;
-                        if (springVelocity > 0f) {
-                            springVelocity = -springVelocity * 0.55f;
-                        }
-                    } else if (nextX < min) {
-                        nextX = min;
-                        if (springVelocity < 0f) {
-                            springVelocity = -springVelocity * 0.55f;
-                        }
-                    }
-                    if (Math.abs(delta) < 0.7f && Math.abs(springVelocity) < 0.7f) {
-                        finishEdgeAnim(parent);
-                        return;
-                    }
+                float stiffness = 0.18f;
+                float damping = 0.72f;
+                float delta = springTargetX - getX();
+                springVelocity = (springVelocity + delta * stiffness) * damping;
+                setX(getX() + springVelocity);
+                if (Math.abs(delta) < 0.5f && Math.abs(springVelocity) < 0.5f) {
+                    setX(springTargetX);
+                    springRunning = false;
+                    persistRelativePosition();
+                    snappedParentW = parent.getWidth();
+                    snappedParentH = parent.getHeight();
+                    return;
                 }
-                setX(nextX);
-                setY(clampY(getY(), parent));
                 postOnAnimation(this);
             }
         };
 
+        /** 按双色模式上色，绿底或黑底。 */
         MagnetFloatButton(Context context) {
             super(context);
             touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -759,7 +734,6 @@ public class OverlayTextDrawableUtil {
                 parent.addOnLayoutChangeListener(parentSizeListener);
             }
             setOnApplyWindowInsetsListener((v, insets) -> {
-                // 弹簧回弹中不要被 insets 回调打断，否则看起来像「闪一下」没有阻尼
                 if (!springRunning && !dragging) {
                     post(() -> snapToEdgeNow(false));
                 }
@@ -824,6 +798,7 @@ public class OverlayTextDrawableUtil {
             return true;
         }
 
+        /** 记下贴左还是贴右，以及竖直可拖区域内的比例。 */
         void persistRelativePosition() {
             ViewGroup parent = (ViewGroup) getParent();
             if (parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) {
@@ -843,27 +818,14 @@ public class OverlayTextDrawableUtil {
             sFloatPosInitialized = true;
         }
 
+        /** 停掉弹簧，清掉未执行的步进。 */
         private void stopSpring() {
             springRunning = false;
             springVelocity = 0f;
-            edgeAnimPhase = 0;
             removeCallbacks(springTick);
         }
 
-        private void finishEdgeAnim(@NonNull ViewGroup parent) {
-            springRunning = false;
-            springVelocity = 0f;
-            edgeAnimPhase = 0;
-            setX(clampX(springTargetX, parent));
-            setY(clampY(getY(), parent));
-            persistRelativePosition();
-            snappedParentW = parent.getWidth();
-            snappedParentH = parent.getHeight();
-        }
-
-        /**
-         * 拖拽松手：水平匀速吸边（远近同速），撞边后欠阻尼多次回弹，竖直保持并夹紧。
-         */
+        /** 松手后用阻尼弹簧贴到最近的左右边，竖直位置夹紧。 */
         private void startEdgeSpring(@NonNull ViewGroup parent) {
             ensureMeasured();
             int bw = buttonWidth();
@@ -885,27 +847,22 @@ public class OverlayTextDrawableUtil {
                             : startMargin(parent),
                     parent);
             setY(clampY(getY(), parent));
-            // 已在边上则无需动画
             if (Math.abs(getX() - springTargetX) < 1f) {
-                finishEdgeAnim(parent);
+                setX(springTargetX);
+                persistRelativePosition();
+                snappedParentW = parent.getWidth();
+                snappedParentH = parent.getHeight();
                 return;
             }
-            edgeDir = springTargetX >= getX() ? 1f : -1f;
-            edgeAnimPhase = 0;
             springVelocity = 0f;
             springRunning = true;
             removeCallbacks(springTick);
-            postOnAnimation(springTick);
-        }
-
-        /** 立刻吸到记住的左右边（横竖屏/首次进入），不走弹簧。 */
-        private void snapToEdgeNow() {
-            snapToEdgeNow(false);
+            post(springTick);
         }
 
         /**
-         * @param force true=尺寸变化等必须立刻贴边，可打断弹簧；
-         *              false=普通纠偏，弹簧回弹中不打断
+         * 立刻贴到记住的左右边。折叠、转屏用 force 打断弹簧。
+         * 弹簧还在跑且 force 为 false 时不打断。
          */
         private void snapToEdgeNow(boolean force) {
             if (dragging) {
@@ -931,7 +888,6 @@ public class OverlayTextDrawableUtil {
             }
             measureRetry = 0;
 
-            // 确保锚在左上，位置只由 setX/setY 决定
             ViewGroup.LayoutParams raw = getLayoutParams();
             if (raw instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
@@ -956,10 +912,9 @@ public class OverlayTextDrawableUtil {
                     : startMargin(parent);
             float[] yRange = verticalDragRange(parent);
             float span = yRange[1] - yRange[0];
-            float edgeY = clampY(yRange[0] + span * yRatio, parent);
+            float edgeY = yRange[0] + span * yRatio;
             edgeX = clampX(edgeX, parent);
             edgeY = clampY(edgeY, parent);
-
             setX(edgeX);
             setY(edgeY);
 
@@ -972,6 +927,7 @@ public class OverlayTextDrawableUtil {
             snappedParentH = parent.getHeight();
         }
 
+        /** 宽高还是 0 时先按内容量一次。 */
         private void ensureMeasured() {
             if (getWidth() > 0 && getHeight() > 0) {
                 return;
@@ -980,6 +936,7 @@ public class OverlayTextDrawableUtil {
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         }
 
+        /** 按钮宽度，优先用已经布局出来的值。 */
         private int buttonWidth() {
             if (getWidth() > 0) {
                 return getWidth();
@@ -990,6 +947,7 @@ public class OverlayTextDrawableUtil {
             return 0;
         }
 
+        /** 按钮高度，优先用已经布局出来的值。 */
         private int buttonHeight() {
             if (getHeight() > 0) {
                 return getHeight();
@@ -1000,6 +958,7 @@ public class OverlayTextDrawableUtil {
             return 0;
         }
 
+        /** 把水平位置限制在左右系统边距之内。 */
         private float clampX(float value, @NonNull ViewGroup parent) {
             int bw = Math.max(buttonWidth(), 1);
             float min = startMargin(parent);
@@ -1007,19 +966,23 @@ public class OverlayTextDrawableUtil {
             return Math.min(Math.max(value, min), max);
         }
 
+        /** 把竖直位置限制在状态栏和导航栏之间。 */
         private float clampY(float value, @NonNull ViewGroup parent) {
             float[] range = verticalDragRange(parent);
             return Math.min(Math.max(value, range[0]), range[1]);
         }
 
+        /** 左边距，取 8dp 和系统左边距里较大的一个。 */
         private int startMargin(@NonNull ViewGroup parent) {
             return Math.max(dp(getContext(), 8), systemInsets(parent)[0]);
         }
 
+        /** 右边距，取 8dp 和系统右边距里较大的一个。 */
         private int endMargin(@NonNull ViewGroup parent) {
             return Math.max(dp(getContext(), 8), systemInsets(parent)[2]);
         }
 
+        /** 左、上、右、下系统边距。没有 insets 时只用状态栏高度。 */
         @NonNull
         private int[] systemInsets(@NonNull ViewGroup parent) {
             WindowInsets insets = parent.getRootWindowInsets();
@@ -1035,21 +998,16 @@ public class OverlayTextDrawableUtil {
             };
         }
 
-        /**
-         * 竖直可放范围，整颗按钮必须在 parent 内（含状态栏/导航栏边距）。
-         */
+        /** 竖直可放范围，整颗按钮留在父布局内。 */
         @NonNull
         private float[] verticalDragRange(@NonNull ViewGroup parent) {
             int[] inset = systemInsets(parent);
             int bh = Math.max(buttonHeight(), 1);
             int pad = dp(getContext(), 8);
-            // 顶边：不小于状态栏+边距，也不小于 pad（防止 insets 异常）
             float top = Math.max(pad, inset[1] + pad);
             float bottomMargin = Math.max(pad, inset[3] + pad);
-            // 硬上限：父高 - 按钮高 - 底边距，绝不超过父布局
             float max = parent.getHeight() - bh - bottomMargin;
             if (max < top) {
-                // 父高极矮时挤在可见区内
                 top = Math.max(0, Math.min(top, parent.getHeight() - bh));
                 max = top;
             }
