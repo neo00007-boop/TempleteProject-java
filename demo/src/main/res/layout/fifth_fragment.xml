@@ -30,7 +30,7 @@
             <com.hjq.shape.view.ShapeTextView
                 android:id="@+id/tv1"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/x150"
+                android:layout_height="@dimen/w_50"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="简易视频播放器"
@@ -44,7 +44,7 @@
             <com.hjq.shape.view.ShapeTextView
                 android:id="@+id/tv2"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/x150"
+                android:layout_height="@dimen/w_50"
                 android:layout_marginTop="@dimen/x65"
                 android:gravity="center"
                 android:includeFontPadding="false"
@@ -59,7 +59,7 @@
             <com.hjq.shape.view.ShapeTextView
                 android:id="@+id/tv3"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/x150"
+                android:layout_height="@dimen/w_50"
                 android:layout_marginTop="@dimen/x65"
                 android:layout_marginBottom="@dimen/x65"
                 android:gravity="center"

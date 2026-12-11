@@ -1,5 +1,11 @@
 package com.templete.project.ui.activity;
 
+import android.content.ComponentCallbacks;
+import android.content.res.Configuration;
+import android.util.DisplayMetrics;
+
+import androidx.annotation.NonNull;
+
 import com.alibaba.android.arouter.facade.annotation.Route;
 import com.greendao.db.helper.CityBeanDao;
 import com.greendao.db.util.LocalRepository;
@@ -23,6 +29,24 @@ import com.templete.project.ui.widget.TabHost;
 @Route(path = RoutePath.DEMO_MAIN)
 public class MainTemplateActivity extends BaseMvvmActivity<MainTempleteActivityBinding, MainViewModel> {
     public static final String TAG = "MainActivity";
+
+    /**
+     * 上次用过的短边像素。折叠内外屏切换后，已 inflate 的 @dimen/w_*（px）不会自动重算，
+     * 短边变化时 recreate，重新匹配 values-{H}x{W}。
+     */
+    private static int sLastShortSide;
+
+    /** 应用级配置回调：部分机型切外屏不一定走 Activity.onConfigurationChanged。 */
+    private final ComponentCallbacks screenSizeCallbacks = new ComponentCallbacks() {
+        @Override
+        public void onConfigurationChanged(@NonNull Configuration newConfig) {
+            recreateIfShortSideChanged();
+        }
+
+        @Override
+        public void onLowMemory() {
+        }
+    };
 
     @Override
     protected Class<MainViewModel> getViewModelClass() {
@@ -87,8 +111,44 @@ public class MainTemplateActivity extends BaseMvvmActivity<MainTempleteActivityB
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        getApplication().registerComponentCallbacks(screenSizeCallbacks);
+        recreateIfShortSideChanged();
+    }
+
+    @Override
+    protected void onStop() {
+        getApplication().unregisterComponentCallbacks(screenSizeCallbacks);
+        super.onStop();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        recreateIfShortSideChanged();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         logD("startTime", "startTime2=" + System.currentTimeMillis());
+        recreateIfShortSideChanged();
+    }
+
+    /** 当前窗口短边与上次不同则 recreate，让 w_* 重新按短边分档。 */
+    private void recreateIfShortSideChanged() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int shortSide = Math.min(dm.widthPixels, dm.heightPixels);
+        if (shortSide <= 0) {
+            return;
+        }
+        if (sLastShortSide > 0 && sLastShortSide != shortSide) {
+            logD(TAG, "shortSide " + sLastShortSide + " -> " + shortSide + ", recreate");
+            sLastShortSide = shortSide;
+            recreate();
+            return;
+        }
+        sLastShortSide = shortSide;
     }
 }
