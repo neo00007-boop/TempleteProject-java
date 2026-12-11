@@ -108,6 +108,9 @@ public class PostAudioView extends FrameLayout {
     private boolean playWhenReady;
     private int durationMs;
     private int bufferPercent;
+    /** 时长就绪后回写列表 bean，避免滑动回收后重复拉取 */
+    @Nullable
+    private OnAudioMetaListener audioMetaListener;
     /** 待跳转 0~1；&lt;0 表示当前位置续播 */
     private float pendingSeekPercent = -1f;
     /** seek 过程中 UI 按住的目标进度 */
@@ -478,17 +481,36 @@ public class PostAudioView extends FrameLayout {
         }
     }
 
+    /**
+     * 绑定音频；无缓存时长时会异步拉取并展示「加载中...」。
+     */
     public void setAudioUrl(String url) {
+        setAudioUrl(url, 0);
+    }
+
+    /**
+     * 绑定音频；knownDurationMs &gt; 0 时直接展示时长并跳过 MetadataRetriever。
+     *
+     * @param url             音频地址
+     * @param knownDurationMs 已缓存的时长毫秒，未知传 0
+     */
+    public void setAudioUrl(String url, int knownDurationMs) {
         if (TextUtils.equals(audioUrl, url) && (prepared || preparing)) {
+            if (knownDurationMs > 0 && durationMs <= 0) {
+                applyDurationMs(knownDurationMs);
+                if (!seekDragging) {
+                    refreshTimeText(waveformSeekBar.getProgressPercent());
+                }
+                setWaveSeekEnabled(!preparing);
+            }
             return;
         }
-        Log.d(TAG, "setAudioUrl=" + url);
+        Log.d(TAG, "setAudioUrl=" + url + " knownDuration=" + knownDurationMs);
         if (isCurrentPlayer()) {
             AudioPlayManager.get().onStop(this);
         }
         releasePlayer();
         audioUrl = url;
-        durationMs = 0;
         bufferPercent = 0;
         pendingSeekPercent = -1f;
         playWhenReady = false;
@@ -496,14 +518,44 @@ public class PostAudioView extends FrameLayout {
         waveformSeekBar.setWaveFromUrl(url == null ? "" : url);
         waveformSeekBar.setProgressPercent(0f);
         waveformSeekBar.setBufferPercent(0f);
-        tvDuration.setText("加载中...");
         showIdle();
-        setWaveSeekEnabled(false);
-        fetchDuration(url);
+        if (knownDurationMs > 0) {
+            applyDurationMs(knownDurationMs);
+            refreshTimeText(0f);
+            setWaveSeekEnabled(true);
+        } else {
+            durationMs = 0;
+            tvDuration.setText("加载中...");
+            setWaveSeekEnabled(false);
+            fetchDuration(url);
+        }
+    }
+
+    /**
+     * 设置时长就绪监听；列表场景用于写入 bean 缓存。
+     */
+    public void setOnAudioMetaListener(@Nullable OnAudioMetaListener listener) {
+        audioMetaListener = listener;
+    }
+
+    /** 当前已知时长毫秒；未加载到则为 0。 */
+    public int getDurationMs() {
+        return durationMs;
     }
 
     public String getAudioUrl() {
         return audioUrl;
+    }
+
+    /**
+     * 音频元数据回调：时长拉取或播放器就绪后触发。
+     */
+    public interface OnAudioMetaListener {
+        /**
+         * @param url        当前绑定的音频地址
+         * @param durationMs 时长毫秒
+         */
+        void onDurationReady(@NonNull String url, int durationMs);
     }
 
     public void play() {
@@ -622,7 +674,7 @@ public class PostAudioView extends FrameLayout {
         handler.removeCallbacks(prepareTimeout);
         long d = player.getDuration();
         if (isDurationValid(d)) {
-            durationMs = (int) d;
+            applyDurationMs((int) d);
         }
         buffering = false;
         Log.d(TAG, "onReady duration=" + durationMs
@@ -774,7 +826,7 @@ public class PostAudioView extends FrameLayout {
                     return;
                 }
                 if (duration > 0 && !prepared) {
-                    durationMs = duration;
+                    applyDurationMs(duration);
                     if (!seekDragging) {
                         refreshTimeText(waveformSeekBar.getProgressPercent());
                     }
@@ -786,6 +838,18 @@ public class PostAudioView extends FrameLayout {
                 }
             });
         });
+    }
+
+    /** 写入本地时长；值变化时回传给 bean 缓存。 */
+    private void applyDurationMs(int ms) {
+        if (ms <= 0 || durationMs == ms) {
+            return;
+        }
+        durationMs = ms;
+        OnAudioMetaListener listener = audioMetaListener;
+        if (listener != null && !TextUtils.isEmpty(audioUrl)) {
+            listener.onDurationReady(audioUrl, ms);
+        }
     }
 
     private synchronized void abortDurationFetchLocked() {
@@ -837,7 +901,7 @@ public class PostAudioView extends FrameLayout {
         if (!isDurationValid(duration)) {
             return;
         }
-        durationMs = (int) duration;
+        applyDurationMs((int) duration);
         float actual = clamp01(player.getCurrentPosition() * 1f / duration);
         // 连点/seek 后：未落地前 UI 停在目标点，避免闪回旧进度
         if (seekHoldPercent >= 0f) {
@@ -874,14 +938,13 @@ public class PostAudioView extends FrameLayout {
     }
 
     private void refreshTimeText(float percent) {
-        int duration = durationMs;
         if (prepared && player != null) {
             long d = player.getDuration();
             if (isDurationValid(d)) {
-                duration = (int) d;
-                durationMs = duration;
+                applyDurationMs((int) d);
             }
         }
+        int duration = durationMs;
         if (preparing) {
             tvDuration.setText(bufferPercent > 0 ? ("缓冲中 " + bufferPercent + "%") : "加载中...");
             return;

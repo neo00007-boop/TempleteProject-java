@@ -1,5 +1,6 @@
 package com.templete.project.ui.activity;
 
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -100,10 +101,19 @@ public class PostAudioActivity extends BaseActivity<ActivityPostAudioBinding> {
         return list;
     }
 
+    /** 列表音频 bean：时长加载后缓存，滑动复用时直接展示。 */
     private static final class AudioItem {
+        /** 列表标题 */
         final String title;
+        /** 音频地址 */
         final String url;
+        /** 已解析时长毫秒；0 表示尚未加载 */
+        int durationMs;
 
+        /**
+         * @param title 展示标题
+         * @param url   音频地址
+         */
         AudioItem(String title, String url) {
             this.title = title;
             this.url = url;
@@ -111,8 +121,12 @@ public class PostAudioActivity extends BaseActivity<ActivityPostAudioBinding> {
     }
 
     private static final class AudioAdapter extends RecyclerView.Adapter<AudioAdapter.Holder> {
+        /** 列表数据 */
         private final List<AudioItem> data;
 
+        /**
+         * @param data 音频列表
+         */
         AudioAdapter(List<AudioItem> data) {
             this.data = data;
         }
@@ -129,7 +143,12 @@ public class PostAudioActivity extends BaseActivity<ActivityPostAudioBinding> {
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             AudioItem item = data.get(position);
             holder.tvTitle.setText(item.title);
-            holder.postAudioView.setAudioUrl(item.url);
+            holder.postAudioView.setOnAudioMetaListener((url, durationMs) -> {
+                if (TextUtils.equals(item.url, url) && durationMs > 0) {
+                    item.durationMs = durationMs;
+                }
+            });
+            holder.postAudioView.setAudioUrl(item.url, item.durationMs);
         }
 
         @Override
@@ -139,14 +158,20 @@ public class PostAudioActivity extends BaseActivity<ActivityPostAudioBinding> {
 
         @Override
         public void onViewRecycled(@NonNull Holder holder) {
+            holder.postAudioView.setOnAudioMetaListener(null);
             holder.postAudioView.release();
             super.onViewRecycled(holder);
         }
 
         static final class Holder extends RecyclerView.ViewHolder {
+            /** 标题 */
             final TextView tvTitle;
+            /** 音频组件 */
             final PostAudioView postAudioView;
 
+            /**
+             * @param itemView item 根布局
+             */
             Holder(@NonNull View itemView) {
                 super(itemView);
                 tvTitle = itemView.findViewById(R.id.tvTitle);
